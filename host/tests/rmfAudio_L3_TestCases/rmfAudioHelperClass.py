@@ -66,6 +66,7 @@ class rmfAudioHelperClass(utHelperClass):
         self.moduleName = "rmfaudiocapture"
         self.rackDevice = "dut"
         self.testsuite  = "L3 rmfAudioCapture"
+        self.is_unified = os.getenv("VTS_EXEC_MODE") == "UNIFIED"
 
         super().__init__(testName, qcId, log)
 
@@ -73,8 +74,8 @@ class rmfAudioHelperClass(utHelperClass):
         self.testSetup = ConfigRead(self.testSetupPath, self.moduleName)
 
         # Open Session for hal test
-        self.hal_session = self.dut.getConsoleSession("ssh_hal_test")
-        self.player_session = self.dut.getConsoleSession("ssh_player")
+        self.hal_session = self.dut.getConsoleSession("ssh_hal_test") if not self.is_unified else self.dut.getConsoleSession("ssh_hal_test_0")
+        self.player_session = self.dut.getConsoleSession("ssh_player") if not self.is_unified else self.dut.getConsoleSession("ssh_hal_test_1")
 
         cmds = self.testSetup.get("assets").get("device").get(self.testName).get("postcmd")
         if cmds is not None:
@@ -92,11 +93,19 @@ class rmfAudioHelperClass(utHelperClass):
         self.testUserResponse = utUserResponse()
 
         # Get path to device profile file
-        self.moduleConfigProfileFile = os.path.join(dir_path, deviceTestSetup.get("profile"))
-        self.targetWorkspace = self.cpe.get("target_directory")
-        self.targetWorkspace = os.path.join(self.targetWorkspace, self.moduleName)
-        self.streamDownloadURL = deviceTestSetup.get("streams_download_url")
+        if not self.is_unified:
+            self.moduleConfigProfileFile = os.path.join(dir_path, deviceTestSetup.get("profile"))
+            self.targetWorkspace = self.cpe.get("target_directory")
+            self.targetWorkspace = os.path.join(self.targetWorkspace, self.moduleName)
+            self.streamDownloadURL = deviceTestSetup.get("streams_download_url")
+        else:
+            self.profile_type = self.cpe.get("profile_type")
+            self.moduleConfigProfileFile = os.path.join(dir_path, "../../", deviceTestSetup.get("profile")).replace("{profile_type}", self.profile_type)
+            self.targetWorkspace = self.cpe.get("target_directory")
+            self.targetWorkspace = os.path.join(self.targetWorkspace, self._moduleName)
+            self.streamDownloadURL = deviceTestSetup.get("streams_download_url")
 
+            
     def testDownloadAssets(self):
         """
         Downloads the test artifacts and streams listed in the test setup configuration.
